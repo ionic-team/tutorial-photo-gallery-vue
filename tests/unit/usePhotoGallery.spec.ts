@@ -1,4 +1,4 @@
-import { Camera } from '@capacitor/camera';
+import { Camera, MediaType } from '@capacitor/camera';
 import { Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { isPlatform } from '@ionic/vue';
@@ -11,9 +11,8 @@ import type { UserPhoto } from '@/composables/usePhotoGallery';
 import { usePhotoGallery } from '@/composables/usePhotoGallery';
 
 vi.mock('@capacitor/camera', () => ({
-  Camera: { getPhoto: vi.fn() },
-  CameraResultType: { Uri: 'uri' },
-  CameraSource: { Camera: 'CAMERA' },
+  Camera: { takePhoto: vi.fn() },
+  MediaType: { Photo: 0 },
 }));
 
 vi.mock('@capacitor/filesystem', () => ({
@@ -106,7 +105,7 @@ describe('loading saved photos', () => {
 describe('addNewToGallery', () => {
   it('saves a web photo and adds it to the front of the gallery', async () => {
     const gallery = await mountGallery([{ filepath: 'older.jpeg' }]);
-    vi.mocked(Camera.getPhoto).mockResolvedValue({ webPath: 'blob:new-photo', format: 'jpeg', saved: false });
+    vi.mocked(Camera.takePhoto).mockResolvedValue({ webPath: 'blob:new-photo', type: MediaType.Photo, saved: false });
     // Return the jsdom Blob directly: Node's Response would stringify it.
     vi.stubGlobal(
       'fetch',
@@ -116,7 +115,7 @@ describe('addNewToGallery', () => {
     await gallery.addNewToGallery();
     await flushPromises();
 
-    expect(Camera.getPhoto).toHaveBeenCalledWith({ resultType: 'uri', source: 'CAMERA', quality: 100 });
+    expect(Camera.takePhoto).toHaveBeenCalledWith({ quality: 100 });
     expect(Filesystem.writeFile).toHaveBeenCalledWith({
       path: `${NOW}.jpeg`,
       data: `data:image/jpeg;base64,${btoa('image-bytes')}`,
@@ -137,7 +136,7 @@ describe('addNewToGallery', () => {
     const gallery = await mountGallery(null);
     // Loading the (empty) saved photos on mount already saved them once through the watcher.
     vi.mocked(Preferences.set).mockClear();
-    vi.mocked(Camera.getPhoto).mockResolvedValue({ webPath: 'blob:new-photo', format: 'jpeg', saved: false });
+    vi.mocked(Camera.takePhoto).mockResolvedValue({ webPath: 'blob:new-photo', type: MediaType.Photo, saved: false });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ blob: async () => new Blob(['image-bytes']) }));
     vi.stubGlobal(
       'FileReader',
@@ -165,13 +164,13 @@ describe('addNewToGallery', () => {
     expect(Preferences.set).not.toHaveBeenCalled();
   });
 
-  it('reads a native photo from its file path and converts the saved URI', async () => {
+  it('reads a native photo from its file URI and converts the saved URI', async () => {
     setHybrid(true);
     const gallery = await mountGallery(null);
-    vi.mocked(Camera.getPhoto).mockResolvedValue({
-      path: 'file:///tmp/photo.jpeg',
+    vi.mocked(Camera.takePhoto).mockResolvedValue({
+      uri: 'file:///tmp/photo.jpeg',
       webPath: 'capacitor://localhost/_capacitor_file_/tmp/photo.jpeg',
-      format: 'jpeg',
+      type: MediaType.Photo,
       saved: false,
     });
     vi.mocked(Filesystem.readFile).mockResolvedValue({ data: 'BASE64DATA' });
@@ -188,7 +187,11 @@ describe('addNewToGallery', () => {
   it('passes native file data returned as a Blob through to the filesystem unchanged', async () => {
     setHybrid(true);
     const gallery = await mountGallery(null);
-    vi.mocked(Camera.getPhoto).mockResolvedValue({ path: 'file:///tmp/photo.jpeg', format: 'jpeg', saved: false });
+    vi.mocked(Camera.takePhoto).mockResolvedValue({
+      uri: 'file:///tmp/photo.jpeg',
+      type: MediaType.Photo,
+      saved: false,
+    });
     const data = new Blob(['BLOBDATA']);
     vi.mocked(Filesystem.readFile).mockResolvedValue({ data });
 
