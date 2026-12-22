@@ -1,5 +1,5 @@
-import type { Photo } from '@capacitor/camera';
-import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
+import type { MediaResult } from '@capacitor/camera';
+import { Camera } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
@@ -18,9 +18,7 @@ export const usePhotoGallery = (): {
 
   const addNewToGallery = async () => {
     // Take a photo
-    const capturedPhoto = await Camera.getPhoto({
-      resultType: CameraResultType.Uri, // file-based data; provides best performance
-      source: CameraSource.Camera, // automatically take a new photo with the camera
+    const capturedPhoto = await Camera.takePhoto({
       quality: 100, // highest quality (0 to 100)
     });
 
@@ -31,12 +29,12 @@ export const usePhotoGallery = (): {
     photos.value = [savedImageFile, ...photos.value];
   };
 
-  const savePicture = async (photo: Photo, fileName: string): Promise<UserPhoto> => {
+  const savePicture = async (photo: MediaResult, fileName: string): Promise<UserPhoto> => {
     let base64Data: string | Blob;
     // "hybrid" will detect mobile - iOS or Android
     if (isPlatform('hybrid')) {
       const file = await Filesystem.readFile({
-        path: photo.path!,
+        path: photo.uri!,
       });
       base64Data = file.data;
     } else {
